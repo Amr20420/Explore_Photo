@@ -5,7 +5,7 @@ import onnxruntime as ort
 from PIL import Image
 
 
-# -------------------- PAGE SETTINGS --------------------
+# -------------------- PAGE CONFIGURATION --------------------
 st.set_page_config(
     page_title="Explore Photo AI",
     page_icon="🔬",
@@ -16,129 +16,147 @@ MODEL_PATH = "models/xgboost_defect_model.pkl"
 ONNX_PATH = "models/mobilenetv2_feature_extractor.onnx"
 
 
-# -------------------- SIMPLE DESIGN --------------------
+# -------------------- SIMPLE STYLE --------------------
 st.markdown("""
 <style>
-    .stApp {
-        background: #0b1220;
-        color: #f1f5f9;
-    }
-    .block-container {
-        max-width: 900px;
-        padding-top: 2rem;
-    }
-    .main-title {
-        text-align: center;
-        color: #38bdf8;
-        font-size: 36px;
-        font-weight: 800;
-        margin-bottom: 5px;
-    }
-    .subtitle {
-        text-align: center;
-        color: #94a3b8;
-        margin-bottom: 30px;
-    }
-    .credit-card {
-        margin-top: 55px;
-        padding: 35px 20px;
-        text-align: center;
-        border-radius: 20px;
-        background: #111c2e;
-        border: 1px solid #26364d;
-    }
-    .credit-name {
-        color: white;
-        font-size: 30px;
-        font-weight: 800;
-        margin: 12px 0;
-    }
-    .credit-role {
-        color: #cbd5e1;
-        font-size: 18px;
-    }
-    .credit-tag {
-        color: #38bdf8;
-        margin-top: 15px;
-    }
-    div.stButton > button {
-        width: 100%;
-        background: #0284c7;
-        color: white;
-        border: 0;
-        border-radius: 10px;
-        padding: 12px;
-        font-weight: 700;
-    }
+.stApp {
+    background-color: #0b1220;
+    color: #f1f5f9;
+}
+.block-container {
+    max-width: 950px;
+    padding-top: 3.5rem;
+    padding-bottom: 2rem;
+}
+h1, h2, h3, p, label {
+    color: #f1f5f9;
+}
+.app-heading {
+    text-align: center;
+    color: #38bdf8;
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.35;
+    margin: 0 0 8px 0;
+    padding: 8px 0;
+    overflow: visible;
+}
+.app-subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 15px;
+    margin-bottom: 28px;
+}
+.credit-card {
+    margin-top: 55px;
+    padding: 35px 20px;
+    border-radius: 22px;
+    text-align: center;
+    background: #111c2e;
+    border: 1px solid rgba(255,255,255,0.14);
+}
+.credit-name {
+    font-size: 30px;
+    font-weight: 900;
+    color: white;
+    margin: 12px 0;
+}
+.credit-role {
+    font-size: 18px;
+    font-weight: 600;
+    color: #E2E8F0;
+}
+.credit-tag {
+    margin-top: 18px;
+    font-size: 15px;
+    color: #38BDF8;
+}
+div.stButton > button, div.stDownloadButton > button {
+    width: 100%;
+    border-radius: 10px;
+    min-height: 45px;
+    font-weight: 700;
+}
 </style>
 """, unsafe_allow_html=True)
 
 
-# -------------------- LOAD MODELS --------------------
+# -------------------- LOAD AI MODELS --------------------
 @st.cache_resource
 def load_models():
     classifier = joblib.load(MODEL_PATH)
-    session = ort.InferenceSession(
+    vision_session = ort.InferenceSession(
         ONNX_PATH,
         providers=["CPUExecutionProvider"]
     )
-    input_name = session.get_inputs()[0].name
-    return classifier, session, input_name
+    input_name = vision_session.get_inputs()[0].name
+    return classifier, vision_session, input_name
 
-# -------------------- IMAGE PROCESSING --------------------
-def extract_features(image, session, input_name):
+
+# -------------------- EXTRACT IMAGE FEATURES --------------------
+def extract_features(image, vision_session, input_name):
     image = image.convert("RGB").resize((224, 224))
+
     image_array = np.asarray(image, dtype=np.float32)
     image_array = (image_array / 127.5) - 1.0
     image_array = np.expand_dims(image_array, axis=0)
 
-    features = session.run(None, {input_name: image_array})[0]
+    features = vision_session.run(
+        None,
+        {input_name: image_array}
+    )[0]
+
     return features.reshape(features.shape[0], -1)
 
 
-# -------------------- HEADER --------------------
+# -------------------- APP HEADER --------------------
 st.markdown(
-    '<div class="main-title">🔬 EXPLORE PHOTO AI</div>',
+    '<div class="app-heading">🔬 EXPLORE PHOTO AI</div>',
     unsafe_allow_html=True
 )
 st.markdown(
-    '<div class="subtitle">AI Industrial Defect Detection System</div>',
+    '<div class="app-subtitle">AI Industrial Defect Detection System</div>',
     unsafe_allow_html=True
 )
 
-st.write("Upload a product image to check its quality.")
+st.write("Upload a product image to inspect its quality.")
 
 uploaded_file = st.file_uploader(
-    "Choose an image",
+    "Choose product image",
     type=["jpg", "jpeg", "png"]
 )
 
-
-# -------------------- IMAGE PREVIEW --------------------
-if uploaded_file:
+# -------------------- IMAGE PREVIEW AND INSPECTION --------------------
+if uploaded_file is not None:
     try:
         image = Image.open(uploaded_file).convert("RGB")
 
-        col1, col2 = st.columns([1.2, 1])
+        st.image(
+            image,
+            caption="Uploaded Product Image",
+            use_container_width=True
+        )
 
-        with col1:
-            st.image(image, caption="Uploaded Product", use_container_width=True)
+        info1, info2, info3 = st.columns(3)
+        info1.metric("Width", f"{image.width} px")
+        info2.metric("Height", f"{image.height} px")
+        info3.metric("Color Mode", "RGB")
 
-        with col2:
-            st.subheader("Image Information")
-            st.metric("Width", f"{image.width} px")
-            st.metric("Height", f"{image.height} px")
-            st.metric("Color", "RGB")
-
-        if st.button("🔍 START AI INSPECTION"):
+        if st.button("🔍 START AI INSPECTION", use_container_width=True):
             try:
-                with st.spinner("Analyzing image..."):
-                    classifier, session, input_name = load_models()
-                    features = extract_features(image, session, input_name)
+                with st.spinner("Analyzing product image..."):
+                    classifier, vision_session, input_name = load_models()
+                    features = extract_features(
+                        image,
+                        vision_session,
+                        input_name
+                    )
 
                     prediction = int(classifier.predict(features)[0])
                     probabilities = classifier.predict_proba(features)[0]
                     confidence = float(probabilities[prediction]) * 100
+
+                st.subheader("Inspection Result")
 
                 if prediction == 1:
                     result = "GOOD"
@@ -147,11 +165,10 @@ if uploaded_file:
                     result = "DEFECTIVE"
                     st.error("⚠️ DEFECT DETECTED — Product needs quality review.")
 
-                st.subheader("Inspection Result")
                 st.metric("Prediction", result)
                 st.metric("Confidence", f"{confidence:.2f}%")
 
-                st.subheader("Class Probabilities")
+                st.subheader("Prediction Probabilities")
                 st.write(f"Defective: {probabilities[0] * 100:.2f}%")
                 st.progress(float(probabilities[0]))
                 st.write(f"Good: {probabilities[1] * 100:.2f}%")
@@ -159,7 +176,7 @@ if uploaded_file:
 
                 report = f"""EXPLORE PHOTO AI
 AI QUALITY INSPECTION REPORT
-----------------------------
+--------------------------------
 Image: {uploaded_file.name}
 Prediction: {result}
 Confidence: {confidence:.2f}%
@@ -168,14 +185,15 @@ Defective Probability: {probabilities[0] * 100:.2f}%
 Good Probability: {probabilities[1] * 100:.2f}%
 
 AI Architecture:
-Image -> Preprocessing -> MobileNetV2 -> 1280 Features -> XGBoost
+Image -> Preprocessing -> MobileNetV2 -> Feature Extraction -> XGBoost
 
-Developed By
-ENG. AMR MAHMOUD
-MECHATRONICS ENGINEER
+Developed By:
+AMR MAHMOUD
+Mechatronics Engineer
 """
+
                 st.download_button(
-                    "⬇️ Download Inspection Report",
+                    "⬇️ DOWNLOAD INSPECTION REPORT",
                     data=report,
                     file_name="AI_Inspection_Report.txt",
                     mime="text/plain",
@@ -183,27 +201,12 @@ MECHATRONICS ENGINEER
                 )
 
             except Exception as error:
-                st.error("AI inspection failed. Check the model files and try again.")
-                with st.expander("Technical details"):
+                st.error("The AI inspection could not be completed.")
+                with st.expander("Technical error details"):
                     st.code(str(error))
 
     except Exception:
-        st.error("Unable to open this image. Please upload a valid JPG or PNG file.")
-
-
-# -------------------- PROJECT INFORMATION --------------------
-st.divider()
-st.subheader("About the System")
-st.write(
-    "Explore Photo AI uses MobileNetV2 to extract visual features "
-    "and XGBoost to classify products as Good or Defective."
-)
-
-col1, col2 = st.columns(2)
-with col1:
-    st.info("**Feature Extractor**\n\nMobileNetV2 (ONNX)")
-with col2:
-    st.info("**Classification Model**\n\nXGBoost")
+        st.error("Could not open this image. Please upload a valid JPG or PNG file.")
 
 
 # -------------------- YOUR ORIGINAL FOOTER DETAILS --------------------
